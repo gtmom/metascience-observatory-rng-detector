@@ -108,3 +108,20 @@ def test_word_shift_streams_after_shuffle():
     pure = generate(SPEC_BY_NAME["python_random:uniform"], 9, 200)
     w1 = generate(SPEC_BY_NAME["python_random:uniform:w1"], 9, 200)
     assert (window_of(pure, x) is not None) != (window_of(w1, x) is not None)
+
+
+def test_native_r_streams_match_published_values():
+    # set.seed(42); runif(3) / rnorm(3) and set.seed(123); rnorm(3), as printed by R
+    from rngdetect.generators.r_mt import native_many
+    assert np.allclose(native_many("uniform", "", [42], 3), [[0.9148060, 0.9370754, 0.2861395]], atol=1e-7)
+    assert np.allclose(native_many("normal", "even", [42, 123], 3),
+                       [[1.37095845, -0.56469817, 0.36312841], [-0.56047565, -0.23017749, 1.55870831]], atol=1e-8)
+
+
+@pytest.mark.skipif(not rscript_available(), reason="R not installed")
+def test_native_r_streams_match_rscript():
+    from rngdetect.generators.r_mt import native_many
+    for name in ("r_mt:uniform", "r_mt:normal:even", "r_mt:normal:odd"):
+        s = SPEC_BY_NAME[name]
+        assert np.allclose(native_many(s.family, s.alignment, [0, 42, 2024], 500),
+                           generate_many(s, [0, 42, 2024], 500), atol=1e-9)
